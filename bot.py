@@ -586,7 +586,7 @@ async def main():
     app.create_task(reminder_job(app))
 
     logger.info("🤖 Бот запущен!")
-    await app.run_polling()
+    await app.run_polling(allowed_updates=Update.ALL_TYPES)
 
 
 if __name__ == "__main__":
