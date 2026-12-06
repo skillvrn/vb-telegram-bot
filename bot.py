@@ -59,7 +59,7 @@ GAME_DAY = "воскресенье"
 players: list[dict[str, str | int]] = []
 pending_confirmations: set[int] = set()
 pending_add_friend: set[int] = set()
-MAX_PLAYERS = 12
+MAX_PLAYERS = 14
 waiting_organizer_response = False
 waiting_payment_amount = False
 REGISTRATION_OPEN = True
@@ -190,7 +190,7 @@ async def handle_friend_deletion(
     friend = next(
         (p for p in players
          if p.get('friend_id') == friend_id
-         and p.get('added_by') == user.id),
+         and str(p.get('added_by')) == str(user.id)),
         None
     )
 
@@ -275,6 +275,18 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
         return
 
+    # Не принимаем нажатия кнопок меню за имя друга.
+    if user.id in pending_add_friend and text in {
+        "🏃‍♂️‍➡️ Записаться",
+        "🙅 Отписаться",
+        "👥 Записать друга",
+        "🗑 Удалить друга",
+        "🫂 Список игроков",
+        "✅ Да",
+        "❌ Нет"
+    }:
+        pending_add_friend.discard(user.id)
+
     # Обработка ввода имени друга
     if user.id in pending_add_friend:
         pending_add_friend.discard(user.id)
@@ -293,7 +305,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             return
         if len(players) >= MAX_PLAYERS:
             await update.message.reply_text(
-                "⛔️ Все места заняты! Максимум 12 человек.",
+                f"⛔️ Все места заняты! Максимум {MAX_PLAYERS} человек.",
                 reply_markup=main_keyboard
             )
             return
@@ -330,7 +342,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text("Вы уже записаны ✅")
         elif len(players) >= MAX_PLAYERS:
             await update.message.reply_text(
-                "⛔️ Все места заняты! Максимум 12 человек."
+                f"⛔️ Все места заняты! Максимум {MAX_PLAYERS} человек."
             )
         else:
             pending_confirmations.add(user.id)
@@ -349,7 +361,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             return
         if len(players) >= MAX_PLAYERS:
             await update.message.reply_text(
-                "⛔️ Все места заняты! Максимум 12 человек."
+                f"⛔️ Все места заняты! Максимум {MAX_PLAYERS} человек."
             )
             return
         pending_add_friend.add(user.id)
@@ -360,7 +372,8 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif text == "🗑 Удалить друга":
         my_friends = [
             p for p in players
-            if p.get('is_friend') and p.get('added_by') == user.id
+            if p.get('is_friend')
+            and str(p.get('added_by')) == str(user.id)
         ]
         if not my_friends:
             await update.message.reply_text(
@@ -429,7 +442,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if user.id in pending_confirmations:
             if len(players) >= MAX_PLAYERS:
                 await update.message.reply_text(
-                    "⛔️ Все места заняты! Максимум 12 человек.",
+                    f"⛔️ Все места заняты! Максимум {MAX_PLAYERS} человек.",
                     reply_markup=main_keyboard
                 )
             elif is_registered(user.id):
@@ -564,7 +577,12 @@ async def main():
     app.add_handler(
         MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message)
     )
-    app.add_handler(CallbackQueryHandler(handle_friend_deletion))
+    app.add_handler(
+        CallbackQueryHandler(
+            handle_friend_deletion,
+            pattern=r"^del_friend:"
+        )
+    )
     app.create_task(reminder_job(app))
 
     logger.info("🤖 Бот запущен!")
